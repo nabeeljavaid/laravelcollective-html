@@ -10,6 +10,7 @@ use Illuminate\Contracts\View\Factory;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Traits\Macroable;
@@ -108,6 +109,13 @@ class FormBuilder
     protected $type = null;
 
     /**
+     * The remaining old input values for array fields, keyed by field.
+     *
+     * @var array
+     */
+    protected $payload = [];
+
+    /**
      * Create a new form builder instance.
      *
      * @param  \Collective\Html\HtmlBuilder               $html
@@ -116,7 +124,7 @@ class FormBuilder
      * @param  string                                     $csrfToken
      * @param  Request                                    $request
      */
-    public function __construct(HtmlBuilder $html, UrlGenerator $url, Factory $view, $csrfToken, Request $request = null)
+    public function __construct(HtmlBuilder $html, UrlGenerator $url, Factory $view, $csrfToken, ?Request $request = null)
     {
         $this->url = $url;
         $this->html = $html;
@@ -706,6 +714,9 @@ class FormBuilder
     /**
      * Create a select month field.
      *
+     * The format accepts the strftime() style tokens %B, %b, %h, %m, %d, %y, %Y
+     * and %%. Month names are translated using the current Carbon locale.
+     *
      * @param  string $name
      * @param  string $selected
      * @param  array  $options
@@ -718,10 +729,28 @@ class FormBuilder
         $months = [];
 
         foreach (range(1, 12) as $month) {
-            $months[$month] = strftime($format, mktime(0, 0, 0, $month, 1));
+            $months[$month] = $this->formatMonth($month, $format);
         }
 
         return $this->select($name, $months, $selected, $options);
+    }
+
+    /**
+     * Format a month number using strftime() style tokens.
+     *
+     * @param  int    $month
+     * @param  string $format
+     *
+     * @return string
+     */
+    protected function formatMonth($month, $format)
+    {
+        $date = Carbon::create(null, $month, 1);
+        $tokens = ['B' => 'F', 'b' => 'M', 'h' => 'M', 'm' => 'm', 'd' => 'd', 'y' => 'y', 'Y' => 'Y'];
+
+        return preg_replace_callback('/%([BbhmdyY%])/', function ($matches) use ($date, $tokens) {
+            return $matches[1] === '%' ? '%' : $date->translatedFormat($tokens[$matches[1]]);
+        }, $format);
     }
 
     /**

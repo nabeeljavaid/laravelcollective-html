@@ -697,6 +697,38 @@ class FormBuilderTest extends PHPUnit\Framework\TestCase
         $this->assertStringContainsString('<select id="foo" name="month"><option value="1">January</option>', $month3);
     }
 
+    public function testFormSelectMonthWithCustomFormat()
+    {
+        $short = (string) $this->formBuilder->selectMonth('month', null, [], '%b');
+        $mixed = (string) $this->formBuilder->selectMonth('month', null, [], '%m - %B (100%%)');
+
+        $this->assertStringContainsString('<option value="2">Feb</option>', $short);
+        $this->assertStringContainsString('<option value="2">02 - February (100%)</option>', $mixed);
+    }
+
+    public function testFormSelectMonthUsesCarbonLocale()
+    {
+        $locale = \Carbon\Carbon::getLocale();
+        \Carbon\Carbon::setLocale('es');
+
+        try {
+            $months = (string) $this->formBuilder->selectMonth('month');
+        } finally {
+            \Carbon\Carbon::setLocale($locale);
+        }
+
+        $this->assertStringContainsString('<option value="1">enero</option>', $months);
+    }
+
+    public function testOldArrayInputIsConsumedInOrder()
+    {
+        $this->formBuilder->setSessionStore($session = m::mock('Illuminate\Contracts\Session\Session'));
+        $session->shouldReceive('getOldInput')->with('items')->andReturn(['first', 'second']);
+
+        $this->assertEquals('<input name="items[]" type="text" value="first">', $this->formBuilder->text('items[]'));
+        $this->assertEquals('<input name="items[]" type="text" value="second">', $this->formBuilder->text('items[]'));
+    }
+
     public function testFormCheckbox()
     {
         $this->formBuilder->setSessionStore($session = m::mock('Illuminate\Contracts\Session\Session'));
